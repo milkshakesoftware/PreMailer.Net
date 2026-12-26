@@ -93,11 +93,7 @@ namespace PreMailer.Net
 		{
 			sc.Name = styleName;
 
-			//string[] atrs = style.Split(';');
-			//string[] atrs = CleanUp(style).Split(';');
-			string[] atrs = _fillStyleClassRegex.Split(CleanUp(style));
-
-			foreach (string a in atrs)
+			foreach (string a in SplitDeclarations(CleanUp(style)))
 			{
 				var attribute = CssAttribute.FromRule(a);
 
@@ -105,7 +101,47 @@ namespace PreMailer.Net
 			}
 		}
 
-		private static readonly Regex _fillStyleClassRegex = new Regex(@"(;)(?=(?:[^""']|""[^""]*""|'[^']*')*$)", RegexOptions.Multiline | RegexOptions.Compiled);
+		/// <summary>
+		/// Splits a style declaration block on semicolons that are outside quoted strings.
+		/// An unclosed quote is treated as extending to the end of the input, so semicolons after it are not separators.
+		/// </summary>
+		/// <param name="style">The style declaration block.</param>
+		private static List<string> SplitDeclarations(string style)
+		{
+			var declarations = new List<string>();
+			int start = 0;
+			char quote = '\0';
+
+			for (int i = 0; i < style.Length; i++)
+			{
+				char c = style[i];
+
+				if (quote != '\0')
+				{
+					if (c == '\\' && i + 1 < style.Length)
+					{
+						i++;
+					}
+					else if (c == quote)
+					{
+						quote = '\0';
+					}
+				}
+				else if (c == '"' || c == '\'')
+				{
+					quote = c;
+				}
+				else if (c == ';')
+				{
+					declarations.Add(style.Substring(start, i - start));
+					start = i + 1;
+				}
+			}
+
+			declarations.Add(style.Substring(start));
+			return declarations;
+		}
+
 		private static readonly Regex _cssCommentRegex = new Regex(@"(?:/\*(.|[\r\n])*?\*/)|(?:(?<!url\s*\([^)]*)(?<!:)(?<!'[^']*?//)(?<!""[^""]*?//)//.*)", RegexOptions.Compiled);
 		private static readonly Regex _unsupportedAtRuleRegex = new Regex(@"(?:@charset [^;]*;)|(?:@(page|font-face)[^{]*{[^}]*})|@import.+?;", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 

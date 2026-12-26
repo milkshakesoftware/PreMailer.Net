@@ -351,5 +351,101 @@ namespace PreMailer.Net.Tests
             Assert.Equal("\"http://test.com\"", parser.Styles["div"].Attributes["content"].Value);
             Assert.Equal("100px", parser.Styles["div"].Attributes["width"].Value);
         }
+
+		[Fact]
+		public void ParseStyleClass_QuotedValuesWithSemicolons_ShouldNotSplit()
+		{
+			var style = "content: \";\"; font-family: ';'; background-image: url(\"data:image/png;base64,abc;def\"); color: red;";
+			var parser = new CssParser();
+
+			var styleClass = parser.ParseStyleClass("test", style);
+
+			Assert.Equal(4, styleClass.Attributes.Count);
+			Assert.Equal("\";\"", styleClass.Attributes["content"].Value);
+			Assert.Equal("';'", styleClass.Attributes["font-family"].Value);
+			Assert.Equal("url(\"data:image/png;base64,abc;def\")", styleClass.Attributes["background-image"].Value);
+			Assert.Equal("red", styleClass.Attributes["color"].Value);
+		}
+
+		[Fact]
+		public void ParseStyleClass_QuotedValueWithEscapedQuote_ShouldNotSplit()
+		{
+			var style = "content: \"a;b\\\"c\"; font-family: 'x;y\\'z'; color: red;";
+			var parser = new CssParser();
+
+			var styleClass = parser.ParseStyleClass("test", style);
+
+			Assert.Equal(3, styleClass.Attributes.Count);
+			Assert.Equal("\"a;b\\\"c\"", styleClass.Attributes["content"].Value);
+			Assert.Equal("'x;y\\'z'", styleClass.Attributes["font-family"].Value);
+			Assert.Equal("red", styleClass.Attributes["color"].Value);
+		}
+
+		[Fact]
+		public void ParseStyleClass_UnclosedQuote_ShouldNotSplitAfterQuote()
+		{
+			var style = "width: 10px; content: \"unclosed; color: red;";
+			var parser = new CssParser();
+
+			var styleClass = parser.ParseStyleClass("test", style);
+
+			Assert.Equal(2, styleClass.Attributes.Count);
+			Assert.Equal("10px", styleClass.Attributes["width"].Value);
+			Assert.Equal("\"unclosed; color: red;", styleClass.Attributes["content"].Value);
+		}
+
+		[Fact]
+		public void ParseStyleClass_UnclosedSingleQuote_ShouldNotSplitAfterQuote()
+		{
+			var style = "width: 10px; content: 'unclosed; color: red;";
+			var parser = new CssParser();
+
+			var styleClass = parser.ParseStyleClass("test", style);
+
+			Assert.Equal(2, styleClass.Attributes.Count);
+			Assert.Equal("10px", styleClass.Attributes["width"].Value);
+			Assert.Equal("'unclosed; color: red;", styleClass.Attributes["content"].Value);
+		}
+
+		[Fact]
+		public void ParseStyleClass_ValuesWithParentheses_ShouldParseCorrectly()
+		{
+			var style = "background: rgba(0, 0, 0, 0.5); width: calc(100% - 10px); background-image: url(https://example.com/a.png);";
+			var parser = new CssParser();
+
+			var styleClass = parser.ParseStyleClass("test", style);
+
+			Assert.Equal(3, styleClass.Attributes.Count);
+			Assert.Equal("rgba(0, 0, 0, 0.5)", styleClass.Attributes["background"].Value);
+			Assert.Equal("calc(100% - 10px)", styleClass.Attributes["width"].Value);
+			Assert.Equal("url(https://example.com/a.png)", styleClass.Attributes["background-image"].Value);
+		}
+
+		[Fact]
+		public void ParseStyleClass_MultilineDeclarations_ShouldParseAllAttributes()
+		{
+			var style = "width: 10px;\nheight: 20px;\r\ncolor: red;";
+			var parser = new CssParser();
+
+			var styleClass = parser.ParseStyleClass("test", style);
+
+			Assert.Equal(3, styleClass.Attributes.Count);
+			Assert.Equal("10px", styleClass.Attributes["width"].Value);
+			Assert.Equal("20px", styleClass.Attributes["height"].Value);
+			Assert.Equal("red", styleClass.Attributes["color"].Value);
+		}
+
+		[Fact]
+		public void ParseStyleClass_ManyDeclarations_ShouldParseAllAttributes()
+		{
+			var style = string.Join(";", Enumerable.Range(0, 1000).Select(i => $"prop{i}: value{i}"));
+			var parser = new CssParser();
+
+			var styleClass = parser.ParseStyleClass("test", style);
+
+			Assert.Equal(1000, styleClass.Attributes.Count);
+			Assert.Equal("value0", styleClass.Attributes["prop0"].Value);
+			Assert.Equal("value999", styleClass.Attributes["prop999"].Value);
+		}
     }
 }
