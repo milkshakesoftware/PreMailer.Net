@@ -1,4 +1,5 @@
-﻿using AngleSharp;
+﻿using System.Text;
+using AngleSharp;
 using AngleSharp.Html.Parser;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Running;
@@ -8,6 +9,7 @@ public static class Program
 	public static void Main()
 	{
 		BenchmarkRunner.Run<Realistic>();
+		BenchmarkRunner.Run<LargeRuleBlock>();
 	}
 }
 
@@ -236,4 +238,28 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor i
 
 </body>
 </html>";
+}
+
+[SimpleJob(invocationCount: 10, iterationCount: 10)]
+[MemoryDiagnoser]
+public class LargeRuleBlock
+{
+	[Benchmark]
+	public void MoveCssInline_LargeRuleBlock()
+	{
+		PreMailer.Net.PreMailer.MoveCssInline(LargeRuleBlockHtml);
+	}
+
+	private static readonly string LargeRuleBlockHtml = BuildLargeRuleBlockHtml();
+
+	private static string BuildLargeRuleBlockHtml()
+	{
+		var declarations = new StringBuilder();
+		for (int i = 0; i < 32000; i++)
+		{
+			declarations.Append("a:b;");
+		}
+
+		return "<style>.large { " + declarations + " }</style><div class=\"large\"></div>";
+	}
 }
